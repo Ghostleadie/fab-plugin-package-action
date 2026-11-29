@@ -179,6 +179,11 @@ python fab_package.py --help
 
 Run the tests with `python -m pip install pytest` followed by `python -m pytest`.
 
+## Made using Claude
+
+This action, its tests and this README were made using [Claude Code](https://claude.com/claude-code),
+Anthropic's AI coding assistant.
+
 ## License
 
 [MIT](LICENSE). This licence covers the action itself, not the plugins you package with it.
