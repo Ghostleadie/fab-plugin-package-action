@@ -92,6 +92,8 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: ${{ needs.package.outputs.name }}.zip
+          # v8 unzips downloaded zips by default; keep the Fab zip as a file to attach.
+          skip-decompress: true
 
       - env:
           GH_TOKEN: ${{ github.token }}
