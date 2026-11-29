@@ -1,0 +1,103 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  unit-tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        python: ["3.11", "3.14"]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+
+      - run: python -m pip install pytest
+
+      - run: python -m pytest -v
+
+  # Runs the action itself, as a consumer would, against the fixture plugin.
+  self-test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Package the good fixture
+        id: good
+        uses: ./
+        with:
+          plugin-dir: tests/fixtures/GoodPlugin
+          out-dir: dist
+          expect-version: 1.0.0
+          forbidden-files: |
+            DefaultGoodPlugin.ini
+
+      - name: Check outputs
+        shell: bash
+        env:
+          ZIP: ${{ steps.good.outputs.zip }}
+          NAME: ${{ steps.good.outputs.name }}
+          VERSION: ${{ steps.good.outputs.version }}
+        run: |
+          test "$NAME" = "GoodPlugin_1.0.0"
+          test "$VERSION" = "1.0.0"
+          test -f "$ZIP"
+
+      - name: Break a copy of the fixture
+        shell: bash
+        run: |
+          cp -r tests/fixtures/GoodPlugin "$RUNNER_TEMP/BadPlugin"
+          printf 'MIT\n' > "$RUNNER_TEMP/BadPlugin/Docs/LICENSE.md"
+
+      - name: Package the broken copy (must fail)
+        id: bad
+        continue-on-error: true
+        uses: ./
+        with:
+          plugin-dir: ${{ runner.temp }}/BadPlugin
+          out-dir: ${{ runner.temp }}/bad-dist
+
+      - name: Check the broken copy failed
+        if: steps.bad.outcome != 'failure'
+        shell: bash
+        run: |
+          echo "::error::The action passed a plugin that ships a license file."
+          exit 1
+
+      - if: matrix.os == 'ubuntu-latest'
+        uses: actions/upload-artifact@v7
+        with:
+          path: ${{ steps.good.outputs.zip }}
+          archive: false
+          if-no-files-found: error
+
+  check-artifact:
+    needs: self-test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: GoodPlugin_1.0.0.zip
+
+      - name: List the zip
+        run: |
+          unzip -l GoodPlugin_1.0.0.zip
+          unzip -Z1 GoodPlugin_1.0.0.zip | grep -qx 'GoodPlugin/GoodPlugin.uplugin'
+          unzip -Z1 GoodPlugin_1.0.0.zip | grep -qx 'GoodPlugin/Config/FilterPlugin.ini'
+          unzip -Z1 GoodPlugin_1.0.0.zip | grep -qx 'GoodPlugin/Docs/index.md'

@@ -1,0 +1,71 @@
+name: Fab Plugin Package
+description: >-
+  Check an Unreal Engine code plugin against Fab's review rules and zip it for submission.
+  No engine or self-hosted runner needed.
+author: Iron Fang Studio
+branding:
+  icon: package
+  color: orange
+
+inputs:
+  plugin-dir:
+    description: Folder that holds the .uplugin, relative to the workspace.
+    required: false
+    default: "."
+  out-dir:
+    description: Folder to write the zip to, relative to the workspace.
+    required: false
+    default: dist
+  expect-version:
+    description: >-
+      Fail unless the .uplugin VersionName equals this. "auto" (default) uses the pushed tag when it
+      looks like a version (1.2.0 or v1.2.0) and skips the check otherwise; "none" always skips it.
+    required: false
+    default: auto
+  forbidden-files:
+    description: >-
+      Files that must never be packaged, one FilterPlugin-style pattern per line (or comma-separated),
+      e.g. a per-project ini your plugin generates. A pattern without "/" matches in any folder.
+    required: false
+    default: ""
+  max-path-length:
+    description: Longest allowed path inside the zip, counting from the plugin folder. Fab allows 170.
+    required: false
+    default: "170"
+  require-fab-url:
+    description: Fail if the .uplugin has no FabURL.
+    required: false
+    default: "false"
+
+outputs:
+  zip:
+    description: Absolute path to the zip.
+    value: ${{ steps.package.outputs.zip }}
+  name:
+    description: Zip file name without .zip (<PluginName>_<VersionName>).
+    value: ${{ steps.package.outputs.name }}
+  version:
+    description: VersionName from the .uplugin.
+    value: ${{ steps.package.outputs.version }}
+
+runs:
+  using: composite
+  steps:
+    - id: package
+      shell: bash
+      env:
+        PLUGIN_DIR: ${{ inputs.plugin-dir }}
+        OUT_DIR: ${{ inputs.out-dir }}
+        EXPECT_VERSION: ${{ inputs.expect-version }}
+        FORBIDDEN_FILES: ${{ inputs.forbidden-files }}
+        MAX_PATH_LENGTH: ${{ inputs.max-path-length }}
+        REQUIRE_FAB_URL: ${{ inputs.require-fab-url }}
+      run: |
+        if command -v python3 > /dev/null 2>&1 && python3 -c "" > /dev/null 2>&1; then PY=python3; else PY=python; fi
+        "$PY" "$GITHUB_ACTION_PATH/fab_package.py" \
+          --plugin-dir="$PLUGIN_DIR" \
+          --out-dir="$OUT_DIR" \
+          --expect-version="$EXPECT_VERSION" \
+          --forbidden-files="$FORBIDDEN_FILES" \
+          --max-path-length="$MAX_PATH_LENGTH" \
+          --require-fab-url="$REQUIRE_FAB_URL"
