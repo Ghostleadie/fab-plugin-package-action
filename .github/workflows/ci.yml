@@ -94,6 +94,8 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: GoodPlugin_1.0.0.zip
+          # v8 unzips downloaded zips by default; keep the Fab zip as a file.
+          skip-decompress: true
 
       - name: List the zip
         run: |
